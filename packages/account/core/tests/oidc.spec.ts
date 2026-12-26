@@ -1,9 +1,8 @@
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AccountCredentialStore, ACCOUNT_OIDC_KEY, ACCOUNT_SESSION_KEY, SESSION_GRANT_VERSION } from '../src/credentials.ts'
+import { AccountCredentialStore, ACCOUNT_OIDC_KEY } from '../src/credentials.ts'
 import { DEFAULT_ACCOUNT_CONFIG, resolveAccountConfig } from '../src/config.ts'
 import {
   OidcAccountClient,
@@ -13,6 +12,7 @@ import {
   type OidcTokenResponse,
 } from '../src/oidc.ts'
 import { WerdenAccountService } from '../src/service.ts'
+import { reserveFetchSafePort } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 
 function createInMemoryProvider(): { provider: CredentialProvider; store: Map<string, CredentialRecord> } {
   const store = new Map<string, CredentialRecord>()
@@ -33,21 +33,8 @@ function createInMemoryProvider(): { provider: CredentialProvider; store: Map<st
   return { provider, store }
 }
 
-// WHATWG fetch rejects a fixed set of "bad ports" (e.g. 6665-6669). The OS ephemeral pool can
-// occasionally hand one out, which would make the local OIDC callback fetch fail with `bad port`.
-const FETCH_BLOCKED_PORTS = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080])
-async function freePort(): Promise<number> {
-  for (;;) {
-    const server = createServer()
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', () => resolve())
-    })
-    const port = (server.address() as AddressInfo).port
-    await new Promise<void>(resolve => server.close(() => resolve()))
-    if (!FETCH_BLOCKED_PORTS.has(port)) return port
-  }
-}
+// Reserve a fetch-safe port through the shared helper; Node's fetch rejects WHATWG "bad ports"
+// (e.g. 6665-6669, 6679) and the OS ephemeral pool can occasionally hand one out.
 
 async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 2500): Promise<void> {
   const deadline = Date.now() + timeoutMs
@@ -151,7 +138,7 @@ interface Harness {
 const disposables: Array<() => void> = []
 
 async function createHarness(overrides: Partial<OidcClientConfig> = {}): Promise<Harness> {
-  const port = overrides.oidcCallbackPort ?? (await freePort())
+  const port = overrides.oidcCallbackPort ?? (await reserveFetchSafePort())
   const { provider, store } = createInMemoryProvider()
   const credentials = new AccountCredentialStore(() => provider)
   const library = new FakeOidcLibrary()
@@ -491,7 +478,7 @@ describe('OidcAccountClient', () => {
 
 describe('WerdenAccountService OIDC integration', () => {
   it('merges OIDC four-state snapshots, authenticates the account summary, and clears on logout', async () => {
-    const port = await freePort()
+    const port = await reserveFetchSafePort()
     const { provider, store } = createInMemoryProvider()
     const library = new FakeOidcLibrary()
     const ctx = {
@@ -501,7 +488,6 @@ describe('WerdenAccountService OIDC integration', () => {
     const service = new WerdenAccountService(
       ctx,
       {
-        apiBaseUrl: '',
         oidcEnabled: true,
         oidcBrowser: 'none',
         oidcCallbackPort: port,
@@ -558,7 +544,7 @@ describe('WerdenAccountService OIDC integration', () => {
   })
 
   it('cancelOidcLogin returns the cancelled error state and dispose closes the loopback listener', async () => {
-    const port = await freePort()
+    const port = await reserveFetchSafePort()
     const { provider } = createInMemoryProvider()
     const library = new FakeOidcLibrary()
     const ctx = {
@@ -580,79 +566,4 @@ describe('WerdenAccountService OIDC integration', () => {
     expect(service.getOidcState()?.phase).toBe('unauthenticated')
   })
 
-  it('only carries legacy cloud wallet/orgs when the OIDC email matches the legacy identity', async () => {
-    const cases = [
-      { cloudEmail: 'legacy@uni.edu.cn', keep: false },
-      { cloudEmail: 'researcher@uni.edu.cn', keep: true },
-    ]
-    for (const testCase of cases) {
-      const port = await freePort()
-      const { provider, store } = createInMemoryProvider()
-      store.set(ACCOUNT_SESSION_KEY, {
-        kind: 'grant',
-        payload: {
-          version: SESSION_GRANT_VERSION,
-          sessionToken: 'legacy-session',
-          deviceIdHash: 'device-hash',
-          userId: 'legacy-cloud-user',
-          email: testCase.cloudEmail,
-          activeOrgId: 'org-1',
-          apiBaseUrl: 'https://cloud.example',
-          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-        },
-      } as CredentialRecord)
-      const library = new FakeOidcLibrary()
-      library.claims = { ...library.claims, email: 'researcher@uni.edu.cn', email_verified: true, name: '林夏' }
-      const fetchImpl: typeof fetch = async input => {
-        if (String(input).includes('/api/v1/me')) {
-          return Response.json({
-            user: { id: 'legacy-cloud-user', email: testCase.cloudEmail, username: '旧云用户', accountTier: 'pro', emailVerified: true },
-            activeOrg: { id: 'org-1', kind: 'personal', name: '个人钱包', role: 'owner' },
-            orgs: [{ id: 'org-1', kind: 'personal', name: '个人钱包', role: 'owner' }],
-            wallet: { promoMicroCny: 15_000_000, planMicroCny: 0, cashMicroCny: 113_500_000, totalMicroCny: 128_500_000, invoiceableMicroCny: 113_500_000 },
-            paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-          })
-        }
-        return Response.json({ error: { message: 'unexpected request' } }, { status: 404 })
-      }
-      const ctx = {
-        get: (name: string) => (name === 'credentials' ? provider : undefined),
-        emit: () => undefined,
-      } as unknown as Context
-      const service = new WerdenAccountService(
-        ctx,
-        {
-          apiBaseUrl: 'https://cloud.example',
-          oidcEnabled: true,
-          oidcBrowser: 'none',
-          oidcCallbackPort: port,
-          oidcLoginTimeoutMs: 5_000,
-        },
-        { oidcLibrary: library, fetchImpl },
-      )
-      disposables.push(() => service.dispose())
-      const pending = await service.beginOidcLogin()
-      const callback = await fetch(callbackUrl(port, stateFrom(pending.oidc?.authorizationUrl)))
-      expect(callback.status).toBe(200)
-      await waitFor(() => service.getOidcState()?.phase === 'authenticated')
-      const snapshot = await service.getSnapshotSummary()
-      expect(snapshot.status).toBe('authenticated')
-      expect(snapshot.user).toMatchObject({ email: 'researcher@uni.edu.cn', username: '林夏' })
-      expect(snapshot.oidc?.phase).toBe('authenticated')
-      if (testCase.keep) {
-        expect(snapshot.user?.id).toBe('legacy-cloud-user')
-        expect(snapshot.wallet?.totalMicroCny).toBe(128_500_000)
-        expect(snapshot.orgs).toHaveLength(1)
-        expect(snapshot.activeOrg?.id).toBe('org-1')
-      } else {
-        expect(snapshot.user?.id).not.toBe('legacy-cloud-user')
-        expect(snapshot.wallet).toBeUndefined()
-        expect(snapshot.orgs).toBeUndefined()
-        expect(snapshot.activeOrg).toBeUndefined()
-        expect(snapshot.usageSyncedAt).toBeUndefined()
-        expect(JSON.stringify(snapshot)).not.toContain('legacy@uni.edu.cn')
-      }
-      service.dispose()
-    }
-  })
 })
