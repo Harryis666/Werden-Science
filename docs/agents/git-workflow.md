@@ -2,6 +2,8 @@
 
 本手册提供日常开发、冲突消解与预合并验收的标准 Git 命令流。核心目标：**保证 `main` 分支始终可构建、可安装、可回滚；每次变更有明确来源、有同步测试、有可复核证据。**
 
+Stable 发布按 [`skills/werden-stable-release/SKILL.md`](skills/werden-stable-release/SKILL.md) 从最新 `main` 开工，候选合入 `main` 后再打 tag。
+
 ---
 
 ## 1. 分支规范
