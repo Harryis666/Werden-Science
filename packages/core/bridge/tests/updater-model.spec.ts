@@ -7,7 +7,11 @@ import {
   discoverUpdaterRelease,
   isCandidateEligible,
   parseUpdaterSource,
+  isSafeRecoverySpec,
+  registryInstallSpec,
+  repairInstallSpec,
   sanitizeReleaseText,
+  updaterSpecsMatch,
 } from '../src/updater-model.ts'
 
 const API = 'https://api.github.test'
@@ -103,7 +107,7 @@ describe('updater source parsing', () => {
     }
   })
 
-  it('refuses other repositories, local paths, tarballs, registry and unknown sources', () => {
+  it('refuses other repositories, local paths, tarballs and unknown sources', () => {
     expect(parseUpdaterSource('github:OtherOrg/Fork#v0.2.0').kind).toBe('other-repo')
     expect(parseUpdaterSource('https://github.com/OtherOrg/Fork.git#v0.2.0').kind).toBe('other-repo')
     expect(parseUpdaterSource('file:C:/work/werden').kind).toBe('local')
@@ -111,10 +115,28 @@ describe('updater source parsing', () => {
     expect(parseUpdaterSource('C:\\work\\werden')).toBeTruthy()
     expect(parseUpdaterSource('workspace:*').kind).toBe('local')
     expect(parseUpdaterSource('https://example.com/bundle.tgz').kind).toBe('local')
-    expect(parseUpdaterSource('@werden-science/dsh-science@0.2.0').kind).toBe('registry')
-    expect(parseUpdaterSource('@werden-science/dsh-science').kind).toBe('registry')
     expect(parseUpdaterSource('some-random-string').kind).toBe('unknown')
     expect(parseUpdaterSource(null).kind).toBe('unknown')
+  })
+
+  it('classifies npm registry installs, including the bare version DSH writes into profile package.json', () => {
+    expect(parseUpdaterSource('@werden-science/dsh-science@0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(parseUpdaterSource('@werden-science/dsh-science')).toMatchObject({ kind: 'registry', version: null })
+    expect(parseUpdaterSource('0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(parseUpdaterSource('0.3.0')).toMatchObject({ kind: 'registry', version: '0.3.0' })
+    expect(parseUpdaterSource('@werden-science/dsh-science@0.3.0')).toMatchObject({ kind: 'registry', version: '0.3.0' })
+    expect(parseUpdaterSource('^0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(parseUpdaterSource('npm:@werden-science/dsh-science@0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(updaterSpecsMatch('0.3.0', registryInstallSpec('0.3.0'))).toBe(true)
+    expect(updaterSpecsMatch('github:YangAeronautics/Werden-Science#v0.3.0', 'github:YangAeronautics/Werden-Science#v0.3.0')).toBe(true)
+    expect(updaterSpecsMatch('0.2.0', registryInstallSpec('0.3.0'))).toBe(false)
+  })
+
+  it('rewrites a bare npm profile version into an official recovery spec and rejects the bare version as a CLI argument', () => {
+    expect(repairInstallSpec('0.2.0', '0.2.0')).toBe('@werden-science/dsh-science@0.2.0')
+    expect(isSafeRecoverySpec('0.2.0')).toBe(false)
+    expect(isSafeRecoverySpec('@werden-science/dsh-science@0.2.0')).toBe(true)
+    expect(isSafeRecoverySpec('github:YangAeronautics/Werden-Science#v0.2.0')).toBe(true)
   })
 })
 
@@ -460,7 +482,7 @@ describe('updater DSH compatibility preflight', () => {
   })
 
   it('distinguishes hosts above/outside the target range from hosts that need upgrading', () => {
-    const tooNew = checkUpdaterCompatibility('0.4.0-alpha.1', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })
+    const tooNew = checkUpdaterCompatibility('0.4.0-alpha.3', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1' })
     expect(tooNew.status).toBe('incompatible-dsh')
     expect(tooNew.message).not.toContain('需要先升级 DeepSeek Harness')
     expect(tooNew.upgradeMethod).toBeTruthy()

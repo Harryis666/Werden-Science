@@ -1,7 +1,7 @@
 /**
  * Single source of truth for the DSH host compatibility policy (strategy B).
  *
- * - `DSH_DECLARED_RANGE`: what the DSH host accepts at load time — the whole 0.3 line. `engines.dsh` and DSH
+ * - `DSH_DECLARED_RANGE`: what the DSH host accepts at load time. `engines.dsh` and DSH
  *   `peerDependencies` in every public manifest use this exact range.
  * - `DSH_VERIFIED_RANGE` / `DSH_VERIFIED_VERSIONS`: versions actually validated in real Web/Desktop hosts. A
  *   declared version outside this set is still allowed to load, but the workbench tells the user it is unverified.
@@ -12,17 +12,24 @@
  * update this file and re-run the manifest update so every manifest and gate follows automatically.
  */
 
-/** Declared compatibility range: the DSH 0.3 line, from the first verified release up to (excluding) 0.4.0-0. */
-export const DSH_DECLARED_RANGE = '>=0.3.0-rc.1 <0.4.0-0' as const
+/**
+ * Declared compatibility range: the DSH 0.3 line, plus 0.4.0 preview versions whose Web and Desktop
+ * hosts loaded this candidate. `0.4.0-alpha.3` stays out until an official Desktop build can be
+ * exercised; a contiguous `<=0.4.0-rc.1` range would incorrectly admit that unverified alpha.
+ */
+export const DSH_DECLARED_RANGE = '>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1' as const
 
 /** SemVer range that has actually been verified in real DSH Web and Desktop hosts. */
-export const DSH_VERIFIED_RANGE = '>=0.3.0-rc.1 <=0.3.0-rc.5' as const
+export const DSH_VERIFIED_RANGE = '>=0.3.0-rc.1 <=0.3.0-rc.5 || >=0.4.0-alpha.1 <=0.4.0-alpha.2 || >=0.4.0-rc.1 <=0.4.0-rc.1' as const
 
 /** Exact DSH versions with real Web + Desktop acceptance evidence. */
-export const DSH_VERIFIED_VERSIONS = ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'] as const
+export const DSH_VERIFIED_VERSIONS = [
+  '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
+  '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1',
+] as const
 
 /** Human-readable label of the verified range (shown in the workbench diagnostics). */
-export const DSH_VERIFIED_LABEL = '0.3.0-rc.1 ～ 0.3.0-rc.5' as const
+export const DSH_VERIFIED_LABEL = '0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1' as const
 
 /** Build/test baseline pinned in DSH devDependencies and the lockfile. */
 export const DSH_BUILD_BASELINE = '0.3.0-rc.4' as const
@@ -40,7 +47,7 @@ export interface DshCompatibilityInfo {
   readonly status: DshCompatibilityStatus
   /** Running DSH version, or null when it could not be detected / was not valid SemVer. */
   readonly version: string | null
-  /** Declared load-time compatibility range (whole 0.3 line). */
+  /** Declared load-time compatibility range. */
   readonly declaredRange: string
   /** Verified SemVer range. */
   readonly verifiedRange: string

@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-workspace",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Unified single-folder science data layout, multi-topic registry, and research canvas graph seam for DeepSeek Harness.",
   "publishConfig": {
     "access": "public"
@@ -33,14 +33,14 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-0"
+    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
     "@deepseek-ai/dsh-error": "0.3.0-rc.4"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0",
+    "dsh": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
     "node": "^24.22.3 || >=26.13.1"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-forum",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Owner-only DSH host bridge for the Werden native forum shell: exchanges the host-held Keycloak access token for a scoped Flarum API token and serves /werden/api/forum/* without exposing tokens to the renderer.",
   "publishConfig": {
     "access": "public"
@@ -33,14 +33,14 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <0.4.0-0"
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
     "@deepseek-ai/dsh-credentials": "0.3.0-rc.4"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0",
+    "dsh": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
     "node": "^24.22.3 || >=26.13.1"
   }
 }

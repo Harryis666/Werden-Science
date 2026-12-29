@@ -246,3 +246,55 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 - 安装包构建、真机验收、OBS versions/ → latest 必须串进 Stable，且 Next 不走安装包。
 - Next 若要恢复定期出版，先恢复 schedule，并修好稳定 tag 不在 `main` 历史上的 changelog 起点。
 - 每一步继续只在本文件记账，状态仍只用 PASS / FAIL / NOT_RUN / EXTERNAL_REQUIRED / IN_PROGRESS。
+
+## Stable 0.3.0 候选（2026-12-29，未发布）
+
+工作树：`C:\agent\repos\Werden-Science-wt-stable-030`，分支 `cursor/stable-0-3-0-release-0cc9`。起点 `origin/main` = `3e052614f8fb570743864f03606da197fb262581`。公开 Latest 仍是 `v0.2.0`。npm `@deepseek-ai/dsh` latest/next 仍是 `0.4.0-rc.1`，alpha 是 `0.4.0-alpha.3`。本轮不打 tag、不发 Release、不发 npm、不上传 OBS、不改官网 / 论坛 / 公告栏。
+
+验证口径：Web 必须真实浏览器操作界面；Desktop 必须控制真实 Desktop 应用。CLI、`--dump-config`、curl 或只拉 HTML 不算 PASS。先前工作台打开截图只是冒烟，不是完整 Stable 验收。完整验收要求：隔离安装 → dump-config（仅诊断）→ 真实启动且不跳过/禁用 → 工作台进入/退出 → 最小科研路径 → 重启/刷新 → 卸载与残留检查。
+
+| 项 | 状态 | 证据 / 备注 |
+| --- | --- | --- |
+| 锁步版本 0.3.0 | PASS | 根与公开包已 bump。calc 作为独立 0.3.0 bundle，不复用已发布 npm `0.2.0` |
+| 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2` 允许 npm 与 GitHub 源。`47c673be` 修复 npm 恢复命令改写与 dispose 期间探测中止。Bugbot 两条线程已按该提交关闭。候选把 npm 裸版本识别为 registry，单测覆盖 `0.3.0` → `0.3.1` |
+| 脚本模型最小科研路径 | PASS | 冒烟改为从 `webserver/entry-url` 收集登录 URL（`8dbe01e6`）。rc.1–rc.5、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1` 的 `--backend-only --scripted-model` 均 PASS。真实外部模型对话仍为 EXTERNAL_REQUIRED |
+| 已验证范围扩到通过验收的 0.4 预览 | PASS | `eec612b5` 将 verified 扩为 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`。`0.4.0-alpha.3` 仍在声明与已验证范围外 |
+| PR #70 CI | PASS | head `bff64d7f7dbc035718f82076f08acbbb8c8f1f6f`：[Release Tooling #52407562832](https://github.com/YangAeronautics/Werden-Science/actions/runs/52407562832) 两道检查全部 SUCCESS。Gate Python deps and runner specs 用时 2m57s；Validate prebuilt bundle tooling 用时 20s。PR `mergeable=MERGEABLE`。本条记账提交之后需再核对该记账提交的 CI。本轮仍不合并 |
+| PR #71 CI | PASS | head `5f01858ae9668d53ddba1111f89f7d80297e816b`：Pester + NSIS compile smoke SUCCESS（32s）。Full offline exe (manual) SKIPPED。Bugbot 三条线程已按该提交关闭。PR `mergeable=MERGEABLE`。本轮仍不合并 |
+| pack / 预构建 D | PASS | 与 head `eec612b5` 一致。26 tarball。manifest SHA256 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。本地 D `082e2788f037ce50e9fff57d9b8e41c89956aa9b`，tree `f0d54cf821586989baf2e2899eaf3792777df860`，12803 文件，未推送。`github-bundle-source.json` 的 source commit 为 `eec612b5` |
+| 0.4 宿主按已验证重装复测 | PASS | 用上述 D 无豁免重装。真实 Edge 与真实 Desktop：`0.4.0-rc.1`、`0.4.0-alpha.2`、`0.4.0-alpha.1` 首启与重启的关于与更新均显示已验证范围 `0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1` 与「已验证」，`sawUnverified=false`。卸载后 Web / Desktop 入口消失。本地/link 安装仍显示不提供应用内自动更新 |
+| rc.5→rc.1 完整 Web+Desktop UI 验收 | PASS（界面） | 先前对 D `22f0b1e9` / 源 `47c673be` 的完整矩阵仍有效。rc.1–rc.5 当时已显示已验证。本轮未重做该五版矩阵 |
+| 真实外部模型对话 | EXTERNAL_REQUIRED | 各宿主界面均为「暂无可用模型」/「请选择模型」，无专用密钥 |
+| 0.4.0-alpha.3 Web 无豁免安装 | FAIL（预期拒绝） | `dsh plugin add` 退出 1：`engines.dsh` 不含 `0.4.0-alpha.3`。未申请豁免 |
+| 0.4.0-alpha.3 Desktop | NOT_RUN | 官方安装包与 GitHub Release 均无可用 Desktop 资产 |
+| Web CLI 安装本地 0.3.0 候选 | PASS | 完整 Web 矩阵用本地 D 树 `dsh plugin --profile web add`，无豁免 |
+| Desktop CLI 安装本地 0.3.0 候选 | PASS | 完整 Desktop 矩阵用 Desktop 自带 CLI `plugin --profile desktop add`，无豁免 |
+| Web / Desktop 提示词安装 | NOT_RUN | 公开 0.3.0 尚未发布，提示词必须先停。本地候选提示词执行需要模型，当前界面为「暂无可用模型」 |
+| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe` 已从 `eec612b5` pack 与安装包分支 `cursor/windows-installer-offline-store-0cc9` head `5f01858` 重建。payload 插件 `release-manifest.json` SHA256 与 pack 一致，为 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。安装包源码在 PR https://github.com/YangAeronautics/Werden-Science/pull/71 ，不在本 PR。当前 exe 672574076 字节，SHA256 `F2811812B6ECDDD4C73085C988DF5362B6277C0387BAD90C954EC9443D36D0AE`。payload 同时带 pnpm 11 v11 store 与 `pnpm-cache`，并为尚未发布的 `@werden-science/*@0.3.0` 写入离线 metadata。安装后 profile 的 `file:` 规格指向持久目录 `Installer\offline\plugins\werden-science-dsh-science-0.3.0.tgz` |
+| Windows 安装包真机验收 | PASS | 仅在 `werden-qa-01` 运行，未改 Docker 的 Desktop `0.3.0-rc.5`，也未动 `dsh-web-prompt` pid 4592。首轮失败是 packaging：`--offline` 读用户 cache，payload 当时只带 store；随后补 cache、未发布包 metadata、registry 键 store。第四轮安装日志成功，但 NSIS `RMDir /r` 跟随 pnpm `projects` 符号链接，删掉了 QA profile。run8 安装日志成功且真实 QA Desktop 打开了科研工作台，但 profile 仍指向已删除 payload tarball。`ebb6aed` / `5f01858` 把 tarball 持久化到 offline plugins 后：安装 `install-20261228-151159-1128c935.log` 退出 0，离线 add 下载 0，`science_spec=file:.../Installer/offline/plugins/werden-science-dsh-science-0.3.0.tgz` 且文件仍在，payload 已清理。真实 QA Desktop 经 Set up later 后打开科研工作台，可见 `科研工作台`、`全部课题`、`新建课题`、`返回 DSH 对话` 与首启引导。卸载 `uninstall-20261228-152033-20332a51.log` 退出 0，science 已移除，QA Desktop 仍在，Werden 安装目录与持久 offline 目录已删。T15 全程断网仍为 NOT_RUN：本机不能断网，否则会中断 standing 会话 |
+| OBS 上传 | NOT_RUN | 本轮禁止上传 |
+| 公开 v0.2.0 GitHub 源：Web 检查更新 | PASS（检查） | DSH `0.3.0-rc.5` 真实 Edge。来源 `github:YangAeronautics/Werden-Science#v0.2.0`，当前版本 `0.2.0`，检查后「已是最新版本」，未提供 0.3.0 |
+| 公开 v0.2.0 GitHub 源：Desktop 检查更新 | PASS（检查） | 真实 Desktop `0.3.0-rc.5`，profile `desktop`。同样显示已是最新版本。Desktop CDP 截图为黑屏，以 JSON/DOM 回执为准 |
+| 公开 0.2.0 npm 源：Web / Desktop 检查更新 | PASS（观察限制） | 两端均显示「当前为 npm 注册表安装；npm 发布通道尚未启用，暂不提供应用内更新」。这是已发布 0.2.0 更新器的已知限制，不是 0.3.0 候选更新器行为 |
+| 公开 Latest → 0.3.0 一键更新 | NOT_RUN | GitHub Latest 仍是 `v0.2.0`。候选发现源只有公开 GitHub Releases，生产代码没有 API 覆盖。当前没有比已装公开版更新的合法 Release，发布前不能做检查 → 点击更新 → 重启。禁止为制造该路径而发布公开 Release。`v0.3.0` 发布后需复测：公开 v0.2.0 GitHub 源在 Web 与 Desktop 走完整更新；并在 npm 出现 0.3.0 后，确认 npm 安装的 0.3.0 能一键更新到后续 Release |
+| npm 0.3.0 一键更新 | PASS（代码） / EXTERNAL_REQUIRED（实装） | 候选更新器把 registry 安装视为可更新。真实 npm `@werden-science/dsh-science@0.3.0` 仍 404，无法做实装复测 |
+| npm forum / plugin-market 首次发布 | EXTERNAL_REQUIRED | 按指示推迟，不假装 26 包已发布 |
+| 公开文案 | NOT_RUN | 下方仅为草稿，等用户打磨后再发。未改官网 / 论坛 / 公告栏 |
+
+### 公开文案草稿（未发布，待用户打磨）
+
+状态：`draft`。不得写成已发布、已上线或已验证通过。
+
+**标题草稿：** Werden Science 0.3.0
+
+**摘要草稿：** 科研工作台 0.3.0 候选把锁步包升到 0.3.0，并把独立 calc 做成可安装 bundle。声明可加载的 DSH 范围为 `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`。已验证范围是 Windows x64 上的 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`。`0.4.0-alpha.3` 不在声明范围内。
+
+**安装草稿（发布后才能使用）：**
+- GitHub：`dsh plugin --profile <实际profile> add github:YangAeronautics/Werden-Science#v0.3.0`
+- npm：需等 26 个公开包都出现在 registry 后，再使用 `@werden-science/dsh-science@0.3.0`。`@werden-science/dsh-forum` 与 `@werden-science/dsh-plugin-market` 的首次 npm 发布仍推迟。
+- 从公开 `v0.2.0` GitHub 安装升级：发布后应能在「设置 → 关于与更新」检查并更新。从公开 `0.2.0` npm 安装升级：已发布 0.2.0 更新器不提供 npm 源应用内更新，需要先手动升级到 0.3.0。
+
+**已知限制草稿：**
+- 真实外部模型对话本轮未验收。
+- Windows 安装包已在 `werden-qa-01` 完成安装、真实 Desktop 工作台打开与卸载验收，但本轮未上传 OBS。T15 全程断网仍未跑。
+- 公开 Latest 到 0.3.0 的一键更新要等 Release 发布后复测。

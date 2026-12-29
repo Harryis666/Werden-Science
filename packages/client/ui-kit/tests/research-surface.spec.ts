@@ -116,16 +116,39 @@ async function clickPresetButton(stage: HTMLElement, match: (b: HTMLButtonElemen
   })
 }
 
-async function startFreshSession(stage: HTMLElement) {
-  const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')!
-  await act(async () => {
-    trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-    trigger.click()
-  })
-  const entry =
+function sessionHistoryMenuEntry(): HTMLButtonElement | null {
+  return (
     document.querySelector<HTMLButtonElement>('[data-slot="research-agent-new-session"]') ??
-    document.querySelector<HTMLButtonElement>('[data-slot="research-supervisor-session"]')!
-  await act(async () => { entry.click() })
+    document.querySelector<HTMLButtonElement>('[data-slot="research-supervisor-session"]')
+  )
+}
+
+async function waitForSessionHistoryMenuEntry(): Promise<HTMLButtonElement | null> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const entry = sessionHistoryMenuEntry()
+    if (entry) return entry
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 25))
+    })
+  }
+  return sessionHistoryMenuEntry()
+}
+
+async function startFreshSession(stage: HTMLElement) {
+  const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')
+  expect(trigger, 'research-session-history').not.toBeNull()
+  await act(async () => {
+    trigger!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  })
+  let entry = await waitForSessionHistoryMenuEntry()
+  if (entry === null) {
+    await act(async () => {
+      trigger!.click()
+    })
+    entry = await waitForSessionHistoryMenuEntry()
+  }
+  expect(entry, 'session history menu entry').not.toBeNull()
+  await act(async () => { entry!.click() })
 }
 
 afterEach(async () => {
@@ -1164,9 +1187,9 @@ describe('research surface mount', () => {
       dsh: {
         status: 'verified',
         version: '0.3.0-rc.4',
-        declaredRange: '>=0.3.0-rc.1 <0.4.0-0',
+        declaredRange: '>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1',
         verifiedRange: '>=0.3.0-rc.1 <=0.3.0-rc.5',
-        verifiedLabel: '0.3.0-rc.1 ～ 0.3.0-rc.5',
+        verifiedLabel: '0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1',
         verifiedVersions: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'],
         buildBaseline: '0.3.0-rc.4',
         notice: null,

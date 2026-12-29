@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { UpdaterChannel, UpdaterProgress } from '@werden-science/dsh-contracts'
-import { UPDATER_PACKAGE_NAME } from './updater-model.ts'
+import { UPDATER_PACKAGE_NAME, isSafeRecoverySpec, repairInstallSpec, updaterSpecsMatch } from './updater-model.ts'
 
 export interface UpdaterProfileInfo {
   readonly name: string
@@ -509,14 +509,14 @@ async function verifyInstalled(
     return false
   }
   const dep = await profileDependencySpec(profileDir, packageName)
-  if (dep !== spec) return false
+  if (!updaterSpecsMatch(dep, spec)) return false
   if (pluginManager) {
     try {
       const bundles = await pluginManager.listBundles({ names: [packageName] })
       const row = bundles.find(bundle => bundle.name === packageName)
       if (!row) return false
       if (row.version !== undefined && row.version !== version) return false
-      if (row.source !== undefined && row.source !== spec) return false
+      if (row.source !== undefined && !updaterSpecsMatch(row.source, spec)) return false
       if (row.version === undefined && row.source === undefined) return false
     } catch (error) {
       void error
@@ -547,11 +547,11 @@ function pnpmBaseOptions(profile: UpdaterProfileInfo, managerPnpm: string | unde
   }
 }
 
-function safeRecoveryCommand(profile: UpdaterProfileInfo, oldSpec: string | null): string | null {
+function safeRecoveryCommand(profile: UpdaterProfileInfo, oldSpec: string | null, fromVersion: string): string | null {
   if (!oldSpec) return null
-  const safe = /^github:YangAeronautics\/Werden-Science#[A-Za-z0-9._-]+$/i.test(oldSpec)
-  if (!safe) return null
-  return `dsh plugin --profile ${profile.name} add ${oldSpec}`
+  const recoverySpec = repairInstallSpec(oldSpec, fromVersion)
+  if (!recoverySpec || !isSafeRecoverySpec(recoverySpec)) return null
+  return `dsh plugin --profile ${profile.name} add ${recoverySpec}`
 }
 
 async function removeDirectoryWithRetry(target: string, attempts = 5, delayMs = 150): Promise<boolean> {
@@ -587,9 +587,12 @@ async function repairOldVersion(
   const intact = await installedMatchesOld(options.profile.dir, snapshot)
   if (intact) {
     const dep = await profileDependencySpec(options.profile.dir, snapshot.packageName)
-    if (dep === null || oldSpec === null || dep === oldSpec) return { repaired: false, repairFailed: false, errorCode: null }
+    if (dep === null || oldSpec === null || updaterSpecsMatch(dep, oldSpec) || dep === oldSpec) {
+      return { repaired: false, repairFailed: false, errorCode: null }
+    }
   }
-  if (!oldSpec) return { repaired: false, repairFailed: true, errorCode: 'UPDATE_OLD_SPEC_UNAVAILABLE' }
+  const repairSpec = repairInstallSpec(oldSpec, snapshot.fromVersion)
+  if (!repairSpec) return { repaired: false, repairFailed: true, errorCode: 'UPDATE_OLD_SPEC_UNAVAILABLE' }
   const installedDir = safeJoinUnder(options.profile.dir, `node_modules/${snapshot.packageName}`)
   if (!(await removeDirectoryWithRetry(installedDir))) {
     return { repaired: false, repairFailed: true, errorCode: 'UPDATE_REPAIR_REMOVE_FAILED' }
@@ -603,7 +606,7 @@ async function repairOldVersion(
   }, repairTimeoutMs)
   timer.unref?.()
   try {
-    const result = await options.operations.runProfilePnpm(pnpmContext(options.profile), ['add', oldSpec], {
+    const result = await options.operations.runProfilePnpm(pnpmContext(options.profile), ['add', repairSpec], {
       ...pnpmBaseOptions(options.profile, options.managerPnpm),
       signal: controller.signal,
       activateNewBundles: false,
@@ -617,7 +620,7 @@ async function repairOldVersion(
       options.profile.dir,
       snapshot.packageName,
       snapshot.fromVersion,
-      oldSpec,
+      repairSpec,
       options.pluginManager,
     )
     if (!verified) return { repaired: false, repairFailed: true, errorCode: 'UPDATE_REPAIR_VERIFY_FAILED' }
@@ -825,7 +828,7 @@ export async function runUpdaterTransaction(
           void error
         })
         finalJournal = failedJournal
-        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.oldSpec)
+        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.oldSpec, snapshot.fromVersion)
         progress('failed', failedJournal.error?.message ?? '更新失败。')
         result = {
           ...base,

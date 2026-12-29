@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-resume-session",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Import Claude Code or Codex history into a DSH session and continue it.",
   "publishConfig": {
     "access": "public"
@@ -33,11 +33,11 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-session": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-session-data": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-session-store": ">=0.3.0-rc.1 <0.4.0-0"
+    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
+    "@deepseek-ai/dsh-session": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-data": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-store": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
@@ -48,7 +48,7 @@
     "@deepseek-ai/dsh-session-store": "0.3.0-rc.4"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0",
+    "dsh": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
     "node": "^24.22.3 || >=26.13.1"
   }
 }
